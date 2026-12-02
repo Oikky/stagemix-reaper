@@ -16,6 +16,28 @@ if ($antes -eq $depois -and -not ($Agendar -or $Forcar)) { exit 0 }   # nada nov
 
 & (Join-Path $PSScriptRoot "dev\publicar.ps1") | Out-Null
 
+# presets dos plugins e o preset do culto. O .RPP vai pra Documentos\StageMix; se o de lá foi salvo com
+# mudanças feitas neste PC, não sobrescreve: a versão do GitHub chega com outro nome.
+$pr = Join-Path $PSScriptRoot "preset"
+if (Test-Path "$pr\fx-presets") { Copy-Item "$pr\fx-presets\*.ini" (Join-Path $env:APPDATA "REAPER\presets") -Force }
+$rpp = Join-Path $pr "START APRISCO CHURCH.RPP"
+if (Test-Path $rpp) {
+  $pasta = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "StageMix"
+  New-Item -ItemType Directory -Force $pasta | Out-Null
+  $dst = Join-Path $pasta "START APRISCO CHURCH.RPP"
+  $marca = Join-Path $PSScriptRoot "preset\.ultimo-rpp"   # hash do último .RPP copiado
+  $novo = (Get-FileHash $rpp).Hash
+  $ultimo = if (Test-Path $marca) { Get-Content $marca } else { "" }
+  if ($novo -ne $ultimo) {
+    if ((Test-Path $dst) -and (Get-FileHash $dst).Hash -ne $ultimo) {
+      $dst = Join-Path $pasta ("START APRISCO CHURCH (GitHub {0:dd-MM HHmm}).RPP" -f (Get-Date))
+      Log "O preset de Documentos\StageMix foi mudado aqui; a versão do GitHub ficou em $dst"
+    }
+    Copy-Item $rpp $dst -Force
+    if ($dst -like "*\START APRISCO CHURCH.RPP") { Set-Content $marca $novo }
+  }
+}
+
 # ponte liga sozinha quando o REAPER abre
 $startup = Join-Path $env:APPDATA "REAPER\Scripts\__startup.lua"
 $linha = 'dofile(reaper.GetResourcePath() .. "/Scripts/IgrejaRemote/igreja_remote.lua") -- Igreja Remote (página igreja.html)'

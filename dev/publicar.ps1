@@ -13,6 +13,9 @@ $html = [regex]::Replace($html, '\r?\n?<!-- impeccable-live-start -->.*?<!-- imp
 Copy-Item (Join-Path $site "reaper\igreja_remote.lua") (Join-Path $reaper "Scripts\IgrejaRemote\igreja_remote.lua")
 Copy-Item (Join-Path $site "reaper\stagemix_audio.py") (Join-Path $reaper "Scripts\IgrejaRemote\stagemix_audio.py")
 Copy-Item (Join-Path $site "reaper\stagemix_rta.jsfx") (Join-Path $reaper "Effects\IgrejaRemote\stagemix_rta.jsfx")
+# grupos de mute / cenas do site (a ponte aplica quando o arquivo muda)
+$cfg = Join-Path $site "preset\stagemix-config.ini"
+if (Test-Path $cfg) { Copy-Item $cfg (Join-Path $reaper "Scripts\IgrejaRemote\stagemix_config.ini") }
 # app instalável: manifesto, ícones e service worker na raiz do servidor web do REAPER
 Get-ChildItem (Join-Path $site "pwa") -File | Copy-Item -Destination (Join-Path $reaper "reaper_www_root")
 Write-Output "Publicado: página, ponte, analisador e áudio da escuta."

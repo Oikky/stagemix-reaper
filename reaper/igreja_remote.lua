@@ -18,6 +18,23 @@ local SELF = ((debug.getinfo(1, "S") or {}).source or ""):gsub("^@", "")
 local my_id = tostring(reaper.time_precise()) .. tostring(math.random(1e6))
 reaper.SetExtState(SECTION, "owner", my_id, false)
 
+-- Grupos de mute, cenas e links do site vindos do GitHub (preset/stagemix-config.ini, publicado ao lado deste arquivo).
+-- Aplica uma vez por versão do arquivo: o que for mudado no site depois continua valendo até chegar uma versão nova.
+local function import_cfg()
+  local fh = io.open((SELF:match("^(.*)[/\\]") or ".") .. "/stagemix_config.ini", "rb")
+  if fh then
+    local s = fh:read("*a"); fh:close()
+    local h = 0
+    for i = 1, #s do h = (h * 31 + s:byte(i)) % 4294967296 end
+    local ver = #s .. ":" .. h
+    if s ~= "" and reaper.GetExtState("STAGEMIX", "_importado") ~= ver then
+      for k, v in s:gmatch("([^\r\n=]+)=([^\r\n]*)") do reaper.SetExtState("STAGEMIX", k, v, true) end
+      reaper.SetExtState("STAGEMIX", "_importado", ver, true)
+    end
+  end
+end
+import_cfg()
+
 local last_msg = reaper.GetExtState(SECTION, "in") -- ignora comando antigo que ficou na memória
 local acks, ack_order = {}, {}
 local last_publish = 0
@@ -955,6 +972,7 @@ local function loop()
 
   if now >= next_reload then
     next_reload = now + 1.5
+    import_cfg()
     local src = read_self()
     if src and my_src and src ~= my_src and src ~= bad_src then
       local chunk = load(src, "@" .. SELF)

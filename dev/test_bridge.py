@@ -187,6 +187,8 @@ def main():
     tmp = tempfile.mkdtemp()
     path = os.path.join(tmp, "igreja_remote.lua")
     shutil.copy(SRC, path)
+    cfgfile = os.path.join(tmp, "stagemix_config.ini")
+    with open(cfgfile, "w", encoding="utf-8") as fh: fh.write('g=@1\ng~1=[{"n":"INPUT","m":["c1"],"on":1}]\nsl=[]\n')
     W = World()
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.globals().reaper = lua.table_from(W.api())
@@ -326,6 +328,14 @@ def main():
     check(abs(float(khz.split()[0]) - 0.82) < 0.006, "frequência em kHz por valor: %s" % khz)
     send_cmd(W, 54, "p.0.0.1=0.5"); run(W, lua)
     check(abs(W.master.fx[0].params[1].v - 0.5) < 1e-6, "p.0.… mexe no plugin do master")
+
+    # grupos/cenas vindos do GitHub
+    check(W.ext.get(("STAGEMIX", "g")) == "@1" and W.ext.get(("STAGEMIX", "g~1")) == '[{"n":"INPUT","m":["c1"],"on":1}]', "stagemix_config.ini aplicado no ExtState STAGEMIX")
+    W.ext[("STAGEMIX", "g")] = "@2"; run(W, lua, steps=60)
+    check(W.ext[("STAGEMIX", "g")] == "@2", "mudança feita no site depois não é desfeita pelo mesmo arquivo")
+    with open(cfgfile, "a", encoding="utf-8") as fh: fh.write("lk=[1]\n")
+    run(W, lua, steps=60)
+    check(W.ext[("STAGEMIX", "g")] == "@1" and W.ext.get(("STAGEMIX", "lk")) == "[1]", "versão nova do arquivo é aplicada sem reiniciar")
 
     # recarga automática quando o arquivo muda
     owner = W.ext[("IGREJA", "owner")]
