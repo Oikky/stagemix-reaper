@@ -3,10 +3,10 @@
 Controle do REAPER pelo celular/tablet com a cara do Yamaha TF StageMix (`stagemix.html` + ponte `reaper/igreja_remote.lua`).
 
 ## PC do REAPER (recepção)
-Primeira vez (precisa de Git e do `gh` logado na conta):
+Primeira vez (só precisa do Git):
 
 ```powershell
-gh repo clone Oikky/stagemix-reaper "C:\REAPER SITE"; & "C:\REAPER SITE\atualizar.ps1" -Agendar
+git clone https://github.com/Oikky/stagemix-reaper "C:\REAPER SITE"; & "C:\REAPER SITE\atualizar.ps1" -Agendar
 ```
 
 Depois disso ele confere o GitHub a cada 15 min e publica sozinho. Pra forçar na hora: `& "C:\REAPER SITE\atualizar.ps1" -Forcar`.
