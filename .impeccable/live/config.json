@@ -1,0 +1,6 @@
+{
+  "files": ["stagemix.html"],
+  "insertBefore": "</body>",
+  "commentSyntax": "html",
+  "cspChecked": true
+}

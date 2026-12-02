@@ -1,0 +1,35 @@
+---
+name: projeto-stagemix-reaper
+description: "Controle remoto web do REAPER com visual do Yamaha TF StageMix — onde ficam os arquivos, como publicar, analisador (RTA/medidores) e fatos do REAPER real"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: c4293aed-2b5b-4fba-a2b2-3cc4076bd8d6
+  modified: 2026-10-24T18:57:18.713Z
+---
+
+Página única `C:\REAPER SITE\stagemix.html` (HTML/CSS/JS inline, sem CDN) que controla o REAPER pelo celular/tablet, copiando o visual do TF StageMix. Usuário: técnico de som de igreja que mixa numa Yamaha TF5 (ver [[usuario-tecnico-som-igreja]]).
+
+- **Fontes:** `C:\REAPER SITE\reaper\igreja_remote.lua` (ponte) e `reaper\stagemix_rta.jsfx` (analisador). Publicar com `dev\publicar.ps1` (copia página → `%APPDATA%\REAPER\reaper_www_root`, ponte → `Scripts\IgrejaRemote`, JSFX → `Effects\IgrejaRemote`). Sem o bloco `<!-- impeccable-live-start -->` se o Impeccable Live estiver ligado.
+- **Ponte se recarrega sozinha** ~2 s depois que o .lua muda (desde 2026-10-04). Comando `x.rta=1` (via ExtState IGREJA/in) apaga e reinsere o JSFX pra recompilar. Para reiniciar à força: ação `_RS52595442de069f3bcee7d84690af2821297fdea9` pela API web (`/_/_RS…`). Backups v1–v3 em `Scripts\IgrejaRemote`.
+- **Analisador:** ao abrir INPUT/EQ/GATE/COMP, a ponte cria no fim do projeto a track escondida "StageMix RTA" (P_EXT:IgrejaRemote=rta, 16 canais, sem saída) e envios pré-FX/pós-FX do canal aberto (até 4 canais). JSFX publica picos (com queda e exato desde a última leitura, gmem[24+s] = contador de leituras) e 61 bandas 1/6 oitava em gmem "IgrejaRemote".
+- **Chaves (2026-10-05):** `IGREJA/m<N>` = medidores (Z, M pré/pós/máx 300 ms, R, G), todo ciclo (~28/s); `IGREJA/c<N>` = plugins (Z, C, FX, P, E) a 10/s, com cópia de M/R pra página antiga; `chan` = tudo junto (compat). Página faz duas leituras independentes: rápida 33 ms (TRACK + m<N>) e lenta 100 ms (TRANSPORT, state, c<N>, fase, envios). Medido direto no REAPER: 29/s; resposta do REAPER ~21 ms.
+- **Medidor do REAPER na track é pós-FX:** no BUMBO o REAPER mostra −14,7 (igual ao pós-FX do analisador, ±0,1 dB) e o som seco que chega da mesa é −11,2. Os números de pico da página (segura o máximo, toque zera) deixam isso claro.
+- **Fatos do REAPER real:** ReaGate NÃO informa GainReduction_dB (GR é calculado pelos níveis); ReaComp informa. ReaEQ: parâmetros `Freq-/Gain-/BW-<banda>`, BANDTYPE 0=LS 1=HS 2="Band (alt 2)" 4=HP 8=Band; escalas normalizadas não lineares → a página ajusta por valor (`v.t.f.i=<Hz|dB|ms>`). Projeto de culto "Start 1_001": canais com ReaEQ de 7 bandas e alguns com "JS: ReEQ" (ReJJ, curva não suportada — só RTA). Sessão em 44,1 kHz.
+- **Armadilha JSFX:** EEL2 não diferencia maiúsculas (`n` = `N`) — quebrou o RTA uma vez.
+- **Teste:** `python dev\test_bridge.py` roda a ponte em Lua 5.4 (lupa) com REAPER falso; `dev\mock_reaper.py [porta]` imita API web + ponte + analisador; `dev_proxy.py` (8098) serve a pasta e repassa `/_/` pro REAPER. Muitas páginas abertas pelo proxy chegaram a fazer o servidor web do REAPER recusar conexões — fechar páginas de teste.
+- `igreja.html` no reaper_www_root é a página ORIGINAL do usuário — não mexer (ela lista a track "StageMix RTA" em Todos/Grupos).
+- Canais = tracks com nome "N - NOME"; buses de efeito ROOM, VERB, DELAY (Valhalla Supermassive).
+- **Escuta pelo site (2026-10-11):** CUE da página NÃO usa solo (mudaria o NDI do master). Ponte cria track escondida "StageMix MON" (P_EXT=mon, sem master send, armada com I_RECMODE=2 — sem isso o REAPER não processa a track parado) e envio pós-FX pré-fader do canal em CUE (cmd `q.N=1|0`; `l.0=1` prepara e abre o servidor). ReaStream no fim do master ("master") e na MON ("monitor") mandam pra **127.0.0.2**:58710 — o REAPER já ocupa 0.0.0.0:58710. `reaper/stagemix_audio.py` (pythonw, stdlib) junta ~20 ms e entrega por WebSocket na porta 8081; a ponte abre ele via ExecProcess. Config do ReaStream via `vst_chunk` (172 bytes: i32 modo=1, 2, 1, ident[32], IP[128]). CUE no Stereo = ouvir master.
+- **Limite da API web (2026-10-14):** o servidor do REAPER corta cada pedido em ~1024 bytes, calado (tanto SET quanto GET). A página divide em lotes (`batches`, URL_MAX 960) e grava config grande em pedaços (`g~1`, `g~2`… + chave principal `@N`). Foi o que fez os grupos de mute "sumirem".
+- **Armadilhas da API web (2026-10-14):** `SET/TRACK/n/SEND/y/VOL/<v>e` (sufixo "e" de fim de gesto) é IGNORADO pelo REAPER — em VOL/PAN/WIDTH funciona. ReaComp Ratio mostra "inf :1" no fim: `fmt_number` tem que checar "inf" antes dos dígitos. Teste de plugins: copiar FX de um canal pra track temporária e mandar `v.` pela ponte.
+- **Player do Utility (2026-10-14):** REAPER SEM SWS (UserPlugins vazio) → toca com ReaSamplOmatic5000 na track "StageMix PLAYER" (P_EXT=player, vai pro master, visível no mixer), disparo por nota no canal 16 do teclado virtual (I_RECINPUT=4096+(62<<5)+16; "todas as entradas MIDI" pegaria a 01V96). RS5K: MODE=1, param 0 = ganho linear (0–2), 11 obey note-offs, 12 loop (aceita mudar tocando), 13 start offset (pausa/continuar). O RS5K se renomeia com o nome da música ("Hino (RS5K)") — reconhecer por `original_name`, nunca pelo nome (já gerou 13 samplers tocando juntos). Dar PLAY no transporte corta o RS5K (stop não) → a ponte religa na posição. Pasta: `C:\Users\ikkys\Downloads\Musicas do Pendrive` (subpastas = listas). Comandos `y.<cmd>.<id>=val` (id evita repetir). Estado em IGREJA/pl e lista em IGREJA/pll.
+- Grupos de mute/cenas: ExtState persistente `STAGEMIX` (g, sl, s<id>). DCAs = buses de grupo (tracks sem número que recebem envios). `dev\publicar.ps1` já tira o bloco do Impeccable Live da página publicada.
+
+- **Preset novo (2026-10-24): "START APRISCO CHURCH - corrigido.RPP"** em `Downloads\START APRISCO CHURCH\...` — tudo Waves (SSL EV2, C1 gate, CLA-76/2A/3A, dbx-160, EMO-Q4, F6, Scheps Omni Channel, RVox, C6, L2/L3, H-Reverb/H-Delay) + Supermassive. Página tem registro `PLUGS` (nome do plugin → parâmetros de EQ/GATE/COMP), chip pra trocar entre plugins do mesmo papel, aba PLUG-IN (cadeia inteira), buses e master selecionáveis nas telas de canal, 12 DCAs rolando, aba FX por bus (chave c<bus>). Buses de efeito por nome (VERB/DELAY/ROOM…) ou plugin.
+- **Waves VST3:** ~130 parâmetros falsos de MIDI CC (texto vazio) e o Scheps tem 1951 ("Insert #…", lado R) — a ponte filtra (`real_params`, cache por GUID). Waves INFORMAM GainReduction_dB. Passo de parâmetro JS vem na unidade do parâmetro (usar TrackFX_GetParam min/max). HP do SSL mostra "Out" no zero.
+- **Teste do preset:** `python dev/mock_aprisco.py 8097` (tracks do RPP + `dev/snap_aprisco_fx.txt`, dump real dos plugins).
+- **Porta 8080 (2026-10-24):** estava ocupada por outro app (`Downloads\Nova pasta\server\app.py`, pythonw) → servidor web do REAPER não sobe e o site fica OFFLINE.
+
+**Why:** contexto que não aparece no código (arquivos fora da pasta, publicação, comportamento real dos plugins).
+**How to apply:** editar em `C:\REAPER SITE`, testar com mock/test_bridge, publicar com `dev\publicar.ps1`; ver [[referencias-tf-stagemix]] e [[feedback-fidelidade-stagemix]].

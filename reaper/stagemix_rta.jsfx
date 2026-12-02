@@ -1,0 +1,194 @@
+desc:StageMix RTA (IgrejaRemote)
+//tags: analysis meter
+//author: IgrejaRemote
+// Analisador da página StageMix (usado pelo igreja_remote.lua). Não mexe no áudio.
+// Atenção: no JSFX maiúsculas e minúsculas são a MESMA variável (n = N).
+// Fica na track escondida "StageMix RTA", que recebe envios dos canais abertos na página:
+// canais 1-2 = pré-FX e 3-4 = pós-FX do 1º canal aberto, 5-8 do 2º, 9-12 do 3º, 13-16 do 4º.
+// Mede o pico e o espectro em 1/6 de oitava (61 bandas de 20 Hz a 20 kHz) e publica na
+// memória compartilhada "IgrejaRemote":
+//   gmem[0] = 7301 (versão)  gmem[1] = contador de blocos  gmem[2] = taxa de amostragem
+//   gmem[8+s] = canal do slot s (escrito pela ponte; 0 = livre)  gmem[16+s] = geração do slot
+//   gmem[24+s] = contador de leituras (a ponte soma 1 depois de ler o pico exato)
+//   slot s (base = 100 + s*200): base+0 = pico pré-FX, base+1 = pico pós-FX (lineares, caem 24 dB/s),
+//   base+2 = contador de espectros, base+3 / base+4 = pico exato pré/pós desde a última leitura da ponte,
+//   base+10.. = 61 bandas pré-FX (dB), base+80.. = 61 bandas pós-FX (dB)
+
+options:gmem=IgrejaRemote
+
+in_pin:1 pre L
+in_pin:1 pre R
+in_pin:1 post L
+in_pin:1 post R
+in_pin:2 pre L
+in_pin:2 pre R
+in_pin:2 post L
+in_pin:2 post R
+in_pin:3 pre L
+in_pin:3 pre R
+in_pin:3 post L
+in_pin:3 post R
+in_pin:4 pre L
+in_pin:4 pre R
+in_pin:4 post L
+in_pin:4 post R
+out_pin:none
+
+@init
+ext_noinit = 1;
+NS = 4;
+NB = 61;
+FFTN = srate > 64000 ? 32768 : 16384;   // ~0,34 s de janela: resolução boa nos graves
+HOP = FFTN / 16;                         // um espectro novo a cada ~21 ms
+WIN = 0;                              // janela Hann (FFTN)
+BUF = 65536;                          // buffer da FFT: não pode cruzar a fronteira de 65536
+RING = 131072;                        // 8 anéis (slot*2 + 0 pré / 1 pós), passo de 32768
+SM = RING + 8 * 32768;                // potência suavizada por banda, passo de 64
+EDGE = SM + 8 * 64;                   // bordas das bandas em bins (NB+1)
+PK = EDGE + 64;                       // pico com queda (slot*2 + k)
+BPK = PK + 8;                         // pico do bloco
+ACT = BPK + 8;                        // slot em uso
+GEN = ACT + 8;                        // geração vista (troca de canal zera o slot)
+DUE = GEN + 8;                        // amostras desde a última FFT de cada anel
+PKX = DUE + 8;                        // pico exato desde a última leitura da ponte (slot*2 + k)
+RSEQ = PKX + 8;                       // contador de leituras visto
+
+WSUM = 0;
+i = 0;
+loop(FFTN,
+  WIN[i] = 0.5 - 0.5 * cos(2 * $pi * (i + 0.5) / FFTN);
+  WSUM += WIN[i] * WIN[i];
+  i += 1;
+);
+b = 0;
+loop(NB + 1,
+  EDGE[b] = 20 * 2 ^ ((b - 0.5) / 6) * FFTN / srate;
+  b += 1;
+);
+memset(RING, 0, 8 * 32768);
+memset(SM, 0, 8 * 64);
+memset(PK, 0, 64);
+wp = 0;
+job = 0;
+gmem[0] = 7301;
+gmem[2] = srate;
+
+// soma |X|² dos bins dentro da banda [lo, hi] (em bins), com peso fracionário nas pontas
+function bandpow(lo, hi) local(k, k1, a, z, w, re, im, acc) (
+  acc = 0;
+  k = floor(lo + 0.5);
+  k1 = floor(hi + 0.5);
+  while (k <= k1) (
+    a = max(lo, k - 0.5);
+    z = min(hi, k + 0.5);
+    w = z - a;
+    (w > 0 && k >= 1 && k < FFTN / 2) ? (
+      re = BUF[2 * k];
+      im = BUF[2 * k + 1];
+      acc += w * (re * re + im * im);
+    );
+    k += 1;
+  );
+  acc;
+);
+
+// espectro de um anel: a energia média do trecho (compensando a janela) é repartida pelas
+// bandas na proporção de cada uma, então não depende da escala da FFT. Seno de pico 1 = 0 dB.
+function runjob(s, k) local(r, i, p, x, e, tot, sp, out, bb, pw) (
+  r = RING + (s * 2 + k) * 32768;
+  i = 0;
+  p = wp;
+  e = 0;
+  loop(FFTN,
+    x = r[p] * WIN[i];
+    BUF[i] = x;
+    e += x * x;
+    p += 1;
+    p >= FFTN ? p = 0;
+    i += 1;
+  );
+  fft_real(BUF, FFTN);
+  fft_permute(BUF, FFTN / 2);
+  tot = 0;
+  i = 1;
+  loop(FFTN / 2 - 1,
+    tot += BUF[2 * i] * BUF[2 * i] + BUF[2 * i + 1] * BUF[2 * i + 1];
+    i += 1;
+  );
+  e = tot > 0 ? 2 * e / WSUM / tot : 0;
+  sp = SM + (s * 2 + k) * 64;
+  out = 100 + s * 200 + 10 + k * 70;
+  bb = 0;
+  loop(NB,
+    pw = bandpow(EDGE[bb], EDGE[bb + 1]) * e;
+    sp[bb] += (pw - sp[bb]) * (pw > sp[bb] ? 0.7 : 0.3);
+    gmem[out + bb] = sp[bb] > 0.00000000000001 ? 10 * log10(sp[bb]) : -140;
+    bb += 1;
+  );
+);
+
+@block
+gmem[1] += 1;
+fall = 10 ^ (-1.2 * samplesblock / srate);   // pico cai 24 dB/s
+s = 0;
+loop(NS,
+  ACT[s] = gmem[8 + s] > 0;
+  gmem[16 + s] != GEN[s] ? (
+    GEN[s] = gmem[16 + s];
+    memset(SM + s * 2 * 64, 0, 128);
+    memset(RING + s * 2 * 32768, 0, 2 * 32768);
+    PK[s * 2] = PK[s * 2 + 1] = BPK[s * 2] = BPK[s * 2 + 1] = PKX[s * 2] = PKX[s * 2 + 1] = 0;
+  );
+  gmem[24 + s] != RSEQ[s] ? (   // a ponte leu: começa uma janela nova
+    RSEQ[s] = gmem[24 + s];
+    PKX[s * 2] = PKX[s * 2 + 1] = 0;
+  );
+  k = 0;
+  loop(2,
+    j = s * 2 + k;
+    PK[j] = max(BPK[j], PK[j] * fall);
+    PKX[j] = max(PKX[j], BPK[j]);
+    BPK[j] = 0;
+    gmem[100 + s * 200 + k] = ACT[s] ? PK[j] : 0;
+    gmem[100 + s * 200 + 3 + k] = ACT[s] ? PKX[j] : 0;
+    DUE[j] += samplesblock;
+    k += 1;
+  );
+  s += 1;
+);
+// no máximo uma FFT por bloco, pra não pesar num bloco só
+tries = 0;
+done = 0;
+while (!done && tries < NS * 2) (
+  j = job;
+  job = (job + 1) % (NS * 2);
+  s = floor(j / 2);
+  (ACT[s] && DUE[j] >= HOP) ? (
+    DUE[j] = 0;
+    runjob(s, j - s * 2);
+    gmem[100 + s * 200 + 2] += 1;
+    done = 1;
+  );
+  tries += 1;
+);
+
+@sample
+s = 0;
+loop(NS,
+  ACT[s] ? (
+    c = s * 4;
+    a = spl(c);
+    b = spl(c + 1);
+    x = max(abs(a), abs(b));
+    x > BPK[s * 2] ? BPK[s * 2] = x;
+    RING[s * 65536 + wp] = (a + b) * 0.5;
+    a = spl(c + 2);
+    b = spl(c + 3);
+    x = max(abs(a), abs(b));
+    x > BPK[s * 2 + 1] ? BPK[s * 2 + 1] = x;
+    RING[s * 65536 + 32768 + wp] = (a + b) * 0.5;
+  );
+  s += 1;
+);
+wp += 1;
+wp >= FFTN ? wp = 0;
