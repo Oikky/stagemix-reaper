@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: c4293aed-2b5b-4fba-a2b2-3cc4076bd8d6
-  modified: 2026-10-24T18:57:18.713Z
+  modified: 2026-12-02T22:34:58.721Z
 ---
 
 Página única `C:\REAPER SITE\stagemix.html` (HTML/CSS/JS inline, sem CDN) que controla o REAPER pelo celular/tablet, copiando o visual do TF StageMix. Usuário: técnico de som de igreja que mixa numa Yamaha TF5 (ver [[usuario-tecnico-som-igreja]]).
@@ -30,6 +30,8 @@ Página única `C:\REAPER SITE\stagemix.html` (HTML/CSS/JS inline, sem CDN) que 
 - **Waves VST3:** ~130 parâmetros falsos de MIDI CC (texto vazio) e o Scheps tem 1951 ("Insert #…", lado R) — a ponte filtra (`real_params`, cache por GUID). Waves INFORMAM GainReduction_dB. Passo de parâmetro JS vem na unidade do parâmetro (usar TrackFX_GetParam min/max). HP do SSL mostra "Out" no zero.
 - **Teste do preset:** `python dev/mock_aprisco.py 8097` (tracks do RPP + `dev/snap_aprisco_fx.txt`, dump real dos plugins).
 - **Porta 8080 (2026-10-24):** estava ocupada por outro app (`Downloads\Nova pasta\server\app.py`, pythonw) → servidor web do REAPER não sobe e o site fica OFFLINE.
+
+- **GitHub (2026-12-02):** repo PÚBLICO `Oikky/stagemix-reaper` (branch main; `dev/refs` da Yamaha fica fora, no .gitignore). O PC do REAPER da recepção roda `atualizar.ps1 -Agendar` (tarefa "StageMix - atualizar do GitHub", a cada 15 min: pull → publicar.ps1 → copia `claude\` pro ~/.claude). Depois de mudar algo aqui: commit + push. Memória/CLAUDE.md editados aqui só chegam lá se copiados pra `claude\` antes do push.
 
 **Why:** contexto que não aparece no código (arquivos fora da pasta, publicação, comportamento real dos plugins).
 **How to apply:** editar em `C:\REAPER SITE`, testar com mock/test_bridge, publicar com `dev\publicar.ps1`; ver [[referencias-tf-stagemix]] e [[feedback-fidelidade-stagemix]].
