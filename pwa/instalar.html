@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Instalar o StageMix</title>
+<link rel="manifest" href="stagemix.manifest.json">
+<link rel="apple-touch-icon" href="stagemix-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="StageMix">
+<meta name="theme-color" content="#000000">
+<style>
+  @font-face { font-family: Inter; font-weight: 400; src: url(inter-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(inter-latin-600-normal.woff2) format("woff2"); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0b0b0c; color: #f2f2f2; font: 16px/1.45 Inter, system-ui, sans-serif;
+    display: flex; justify-content: center; padding: max(20px, env(safe-area-inset-top)) 20px 28px; }
+  main { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .top img { width: 56px; height: 56px; border-radius: 14px; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; }
+  .sub { margin: 2px 0 0; color: #a7a7ab; font-size: 14px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 14px;
+    font: 600 17px Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  .btn.main { background: #f2f2f2; color: #0b0b0c; }
+  .btn.sec { background: #1d1d20; color: #f2f2f2; }
+  .card { background: #161618; border-radius: 16px; padding: 16px 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #a7a7ab; text-transform: uppercase; letter-spacing: .06em; }
+  ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+  li b { color: #fff; }
+  .k { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; margin: 0 2px;
+    border-radius: 7px; background: #2a2a2e; vertical-align: middle; }
+  .k svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .addr { font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: #0b0b0c; border-radius: 10px; padding: 10px 12px; word-break: break-all; }
+  .hidden { display: none; }
+  .ok { color: #7ad97f; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <img src="stagemix-192.png" alt="">
+    <div><h1>Instalar o StageMix</h1><p class="sub">Cria um ícone na tela do aparelho. Depois é só tocar nele, sem digitar endereço.</p></div>
+  </div>
+
+  <p class="ok hidden" id="ja">Este aparelho já está usando o StageMix instalado.</p>
+  <button class="btn main hidden" id="instalar">Instalar agora</button>
+
+  <section class="card" id="iphone">
+    <h2>iPhone / iPad (Safari)</h2>
+    <ol>
+      <li>Abra esta página no <b>Safari</b> (no Chrome do iPhone não funciona).</li>
+      <li>Toque em <span class="k" aria-label="Compartilhar"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 12v8h14v-8"/></svg></span> <b>Compartilhar</b> (embaixo ou em cima da tela).</li>
+      <li>Role e toque em <b>Adicionar à Tela de Início</b>, depois em <b>Adicionar</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="android">
+    <h2>Android (Chrome)</h2>
+    <ol>
+      <li>Toque nos <span class="k" aria-label="três pontinhos"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></span> <b>três pontinhos</b> no canto de cima.</li>
+      <li>Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).</li>
+      <li>Toque em <b>Adicionar</b>. O ícone do StageMix aparece junto dos outros apps.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="pc">
+    <h2>Computador (Chrome ou Edge)</h2>
+    <ol>
+      <li>Na barra de endereço, clique no ícone <span class="k" aria-label="instalar"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 8v6"/><path d="m9 11 3 3 3-3"/></svg></span> de instalar, se aparecer.</li>
+      <li>Se não aparecer: menu <b>⋯</b> → <b>Mais ferramentas</b> / <b>Aplicativos</b> → <b>Criar atalho</b>, marque <b>Abrir como janela</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card" id="end">
+    <h2>Endereço do site</h2>
+    <div class="addr" id="addr"></div>
+    <p class="sub">O aparelho precisa estar no Wi-Fi da igreja.</p>
+  </section>
+
+  <a class="btn sec" href="stagemix.html">Voltar pro StageMix</a>
+</main>
+<script>
+"use strict";
+const ua = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const android = /Android/.test(ua);
+const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+document.getElementById("addr").textContent = location.origin + "/stagemix.html";
+// mostra primeiro o passo a passo do aparelho em uso; os outros ficam embaixo
+const ordem = ios ? ["iphone", "android", "pc"] : android ? ["android", "iphone", "pc"] : ["pc", "android", "iphone"];
+const main = document.querySelector("main"), fim = document.getElementById("end");
+for (const id of ordem) main.insertBefore(document.getElementById(id), fim);
+if (app) document.getElementById("ja").classList.remove("hidden");
+let pedido = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; document.getElementById("instalar").classList.remove("hidden"); });
+document.getElementById("instalar").addEventListener("click", () => { if (pedido) { pedido.prompt(); pedido = null; } });
+</script>
+</body>
+</html>

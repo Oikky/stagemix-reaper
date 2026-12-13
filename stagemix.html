@@ -3571,6 +3571,7 @@ const CU_SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidd
 <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
 <symbol id="i-square" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
 <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
@@ -3587,6 +3588,7 @@ const CU_SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidd
 // Fica num shadow DOM por cima da página (o CSS dos dois não se mistura). Os botões (pads) ficam no REAPER em
 // STAGEMIX/pd; os grupos de mute e as cenas são os mesmos do UTILITY. Celular: sempre no modo culto.
 const IS_PHONE = Math.min(screen.width, screen.height) < 600;
+const IS_APP = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;   // já aberto pelo ícone instalado
 let cu = null, cuSkip = false;
 const cuv = { mode: "", menu: false, pop: false, folder: null, arm: -1, armT: 0, ed: null, sig: "", drag: false, padsEnd: false };
 const CU_BGS = ["vermelho", "laranja", "ambar", "verde", "ciano", "azul", "roxo", "rosa", "marfim", "grafite"];
@@ -3650,6 +3652,7 @@ function cuRail() {
   ${F.map(([d], k) => `<button class="rail-cover" data-act="list" data-l="${esc(d)}" style="--g:${cuGrad(k)}" aria-current="${pl.f !== "" && cur === d}" aria-label="Pasta ${esc(d || "principal")}">${esc((d || "PRINCIPAL").slice(0, 9))}</button>`).join("")}</div>
   <span class="rail-gap"></span><div class="rail-menu-wrap"><button class="rail-menu" data-act="menu" aria-label="Menu" aria-expanded="${cuv.menu}">${cuIco("menu")}</button>${cuv.menu ? `<div class="rail-pop" role="menu">
     <button class="mi" data-act="new" role="menuitem">${cuIco("plus")}Novo botão</button>
+    ${IS_APP ? "" : `<button class="mi" data-act="install" role="menuitem">${cuIco("download")}Instalar no aparelho</button>`}
     ${IS_PHONE ? "" : `<div class="mi-sep"></div><button class="mi" data-act="tomix" role="menuitem">${cuIco("sliders-vertical")}Mesa completa</button>
     <button class="mi" role="menuitem" aria-current="true">${cuIco("layout-grid")}Modo culto<span class="led on"></span></button>`}</div>` : ""}</div>
   <span class="led${cs === "ok" ? " on" : " blink"}" title="${cs === "ok" ? "REAPER conectado" : "Sem REAPER"}"></span></div>`;
@@ -3748,7 +3751,7 @@ function cuOpenHtml() {
   return `<div class="open-head"><h1>Como vai usar agora?<small>Dá pra trocar depois pelo menu.</small></h1><div class="wait" data-wait></div></div>
     <button class="pad choice" data-bg="grafite" style="--ga:a" data-act="choose" data-c="mix">${cuIco("sliders-vertical")}<span class="pad-label">Mesa completa</span><span class="ds">Faders, ON/CUE, EQ, gate, comp, envios e plugins. A tela de sempre.</span></button>
     <button class="pad choice" data-bg="rosa" style="--ga:b" data-act="choose" data-c="culto">${cuIco("layout-grid")}<span class="pad-label">Modo culto</span><span class="ds">Só o mute dos grupos, as cenas e o player.</span></button>
-    <div class="open-foot"><button class="key" data-act="remember" aria-pressed="${!!ui.lembrar}">Lembrar neste tablet</button></div>`;
+    <div class="open-foot"><button class="key" data-act="remember" aria-pressed="${!!ui.lembrar}">Lembrar neste tablet</button>${IS_APP ? "" : `<button class="key" data-act="install">Instalar no aparelho</button>`}</div>`;
 }
 function cuSig() {
   const t = plTrack();
@@ -3863,6 +3866,7 @@ function cuEvents() {
     const a = b.dataset.act;
     if (a === "choose") { cuSetMode(b.dataset.c); return; }
     if (a === "tomix") { cuSetMode("mix"); return; }
+    if (a === "install") { cuv.menu = false; instalarApp(); return; }
     if (a === "remember") { ui.lembrar = !ui.lembrar; saveUi(); }
     else if (a === "menu") cuv.menu = !cuv.menu;
     else if (a === "new") { cuv.menu = false; cuOpenEditor(-1); return; }
@@ -3930,6 +3934,13 @@ slowLoop();
 monBoot();
 // instalar como app (o navegador só deixa com HTTPS ou no próprio PC)
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("stagemix-sw.js").catch(() => {});
+// "Instalar no aparelho": usa o pedido de instalação do navegador quando existe; senão abre a página com o passo a passo
+let pedidoInstalar = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; });
+function instalarApp() {
+  if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar = null; return; }
+  location.href = "instalar.html";
+}
 setInterval(() => { if (!busy) render(); renderCu(); }, 1000);
 // abertura: celular vai direto pro modo culto; tablet escolhe (ou usa o que mandou lembrar)
 if (IS_PHONE || (ui.lembrar && ui.modo === "culto")) cuOpen("culto");
