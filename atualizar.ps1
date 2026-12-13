@@ -8,9 +8,29 @@ Set-Location $PSScriptRoot
 $log = Join-Path $PSScriptRoot "atualizar.log"
 function Log($m) { $l = "{0:dd/MM HH:mm:ss} {1}" -f (Get-Date), $m; Write-Output $l; Add-Content $log $l }
 
+$tarefa = "StageMix - atualizar do GitHub"
+# roda sem janela nenhuma: o conhost --headless não abre console (o -WindowStyle Hidden sozinho ainda pisca a tela)
+function Agendar-Tarefa {
+  $args_ps = "--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+  $acao = New-ScheduledTaskAction -Execute "conhost.exe" -Argument $args_ps
+  $quando = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)
+  $cfg = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+  Register-ScheduledTask -TaskName $tarefa -Action $acao -Trigger $quando -Settings $cfg -Force | Out-Null
+}
+# tarefa antiga (powershell direto, piscava uma janela): troca sozinha pela versão sem janela
+$atual = Get-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
+if ($atual -and $atual.Actions[0].Execute -ne "conhost.exe") { Agendar-Tarefa; Log "Tarefa trocada pela versão sem janela." }
+
 $antes = git rev-parse HEAD
-git pull --ff-only --quiet
-if ($LASTEXITCODE) { Log "git pull falhou (mudança local neste PC?). Nada publicado."; exit 1 }
+$ErrorActionPreference = "Continue"   # no PowerShell 5, o stderr do git com 2>&1 viraria erro fatal
+$saida = git pull --ff-only --quiet 2>&1
+$ErrorActionPreference = "Stop"
+if ($LASTEXITCODE) {
+  $msg = ($saida | Out-String).Trim() -replace '\s+', ' '
+  $motivo = if ($msg -match 'resolve host|Could not resolve|unable to access|timed out|Connection') { "sem internet agora; tenta de novo em 15 min" }
+            else { "mudança local neste PC? Nada publicado" }
+  Log "git pull falhou ($motivo): $msg"; exit 1
+}
 $depois = git rev-parse HEAD
 if ($antes -eq $depois -and -not ($Agendar -or $Forcar)) { exit 0 }   # nada novo: não mexe no REAPER
 
@@ -57,8 +77,6 @@ Copy-Item (Join-Path $PSScriptRoot "claude\memory\*.md") $mem -Force
 Log ("Publicado " + (git log -1 --format="%h %s"))
 
 if ($Agendar) {
-  $acao = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`""
-  $quando = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)
-  Register-ScheduledTask -TaskName "StageMix - atualizar do GitHub" -Action $acao -Trigger $quando -Force | Out-Null
+  Agendar-Tarefa
   Log "Tarefa agendada: confere o GitHub a cada 15 min."
 }

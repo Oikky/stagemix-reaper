@@ -607,6 +607,7 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .banner { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 30; max-width: calc(100% - 24px); padding: 10px 14px; border-radius: 6px; font-size: 14px; line-height: 1.35; box-shadow: 0 8px 24px rgba(0,0,0,.55); text-align: center; }
   .banner.off { background: #b8262d; color: #fff; }
+  .banner.wait { background: #2b2f36; color: #f2f4f7; border: 1px solid #f0a92e; }
   .banner.bridge { background: #f0a92e; color: #1b1b1b; }
   .phsel { display: none; align-items: stretch; gap: 3px; height: 40px; flex: 1 1 100%; }
   .phsel button { width: 34px; border-radius: 5px; background: linear-gradient(#5c5c5c, #4a4a4a); font-size: 20px; color: #eee; }
@@ -2200,7 +2201,16 @@ function render() {
   sub.classList.toggle("warn", cs === "bridge");
   sub.classList.toggle("clip", cs !== "off" && cs !== "bridge" && lv.clip);
   const ban = $("#banner");
-  if (cs === "off" && lastOk) { ban.className = "banner off"; ban.textContent = "Sem conexão com o REAPER. Tentando de novo…"; }
+  if (cs === "off") {
+    // REAPER abrindo o projeto fica ~1 min "não está respondendo" (plugins Waves) e o servidor web some junto
+    const desde = Math.round((Date.now() - (lastOk || STARTED)) / 1000);
+    const tempo = Math.floor(desde / 60) + ":" + String(desde % 60).padStart(2, "0");
+    const longo = desde > 180;
+    const t = longo ? `Sem resposta do REAPER há ${tempo}. Ele está aberto? O celular está na rede da igreja?`
+      : `REAPER abrindo o projeto (ou ocupado): leva cerca de 1 min. Não feche o REAPER se aparecer "Não está respondendo". Aguardando há ${tempo}…`;
+    ban.className = "banner " + (longo ? "off" : "wait");
+    if (ban.textContent !== t) ban.textContent = t;
+  }
   else if (cs === "bridge" && ui.view !== "home") { ban.className = "banner bridge"; ban.textContent = "A ponte dos plugins (igreja_remote.lua) não responde. No REAPER: Actions → igreja_remote → Run."; }
   else ban.className = "banner hidden";
   const sec = { home: "v-home", send: "v-send", fx: "v-fx" }[ui.view] || "v-ch";

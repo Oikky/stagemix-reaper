@@ -25,3 +25,18 @@ A ponte toca o que estiver em `%USERPROFILE%\Downloads\Musicas do Pendrive` (cad
 - Nunca feche, reinicie nem salve o projeto do REAPER sem perguntar (pode ser hora de culto).
 - O servidor web do REAPER usa a porta 8080 (Ctrl+P → Control/OSC/web). Se outro programa estiver nela, avise antes de parar qualquer coisa.
 - O contexto completo do projeto está na memória (`claude\memory\`), copiada pro ~/.claude pelo `atualizar.ps1`.
+- No PC do REAPER (CALDEIRA) o repositório fica em `C:\stagemix-reaper` e não tem login do GitHub: não dá commit/push de lá.
+- A tarefa de atualização roda via `conhost.exe --headless powershell.exe ...` (sem janela). O `-WindowStyle Hidden` sozinho piscava um console na tela.
+
+## REAPER demora pra abrir (medido em 13/12/2026)
+Abrindo o preset com Waves, o REAPER fica "Não está respondendo" por ~50 s (de ~12 s a ~61 s depois de abrir). O servidor web (8080) e a ponte só sobem no fim, então o site fica fora nesse tempo. Os travamentos "AppHang reaper.exe" no log do Windows (02/12, 09/12, 13/12) eram alguém fechando o REAPER nessa espera. Depois de aberto fica estável. O L4 do master deixa o projeto [modified] logo ao abrir.
+- A página agora mostra, sem conexão: "REAPER abrindo o projeto… leva ~1 min, não feche" com contador; passou de 3 min vira o aviso vermelho de sem resposta.
+
+## Pendente (pedido em 13/12/2026, fazer no PC de desenvolvimento)
+1. **Escolha do modo ao abrir a página:** "Mesa completa" (faders, EQ, plugins… tudo de hoje) ou "Modo culto" (só a tela do UTILITY: mute dos grupos, cenas e player). No celular a escolha é obrigatória sempre que abre; no tablet é opcional. Dá pra trocar de modo depois pelo menu.
+2. **Novo visual estilo Steam Deck, só na horizontal** (o usuário decidiu largar a cópia fiel do TF StageMix). Rascunhos já feitos com 3 direções, cada uma com mesa completa e modo culto: https://claude.ai/artifact/HcBWsT2655V4nrYZJLiby3
+   - A "Biblioteca": abas no topo com L1/R1, faixas de canal em cartões, barra de dicas embaixo; tem também a tela de abertura com a escolha do modo.
+   - B "Acesso rápido": trilho de ícones na esquerda, faders deitados em linhas, painel do canal na direita.
+   - C "Grade": blocos grandes com cor do grupo e brilho no canal em foco.
+   - O usuário ainda não escolheu. Refazer/ajustar com as skills de design do PC de desenvolvimento (lá estão instaladas).
+   - A página continua sem CDN: a fonte dos rascunhos (Figtree, Google Fonts) não pode ir pro site; usar fonte do sistema ou embutir.
