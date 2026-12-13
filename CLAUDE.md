@@ -25,7 +25,7 @@ A ponte toca o que estiver em `%USERPROFILE%\Downloads\Musicas do Pendrive` (cad
 - Nunca feche, reinicie nem salve o projeto do REAPER sem perguntar (pode ser hora de culto).
 - O servidor web do REAPER usa a porta 8080 (Ctrl+P → Control/OSC/web). Se outro programa estiver nela, avise antes de parar qualquer coisa.
 - O contexto completo do projeto está na memória (`claude\memory\`), copiada pro ~/.claude pelo `atualizar.ps1`.
-- No PC do REAPER (CALDEIRA) o repositório fica em `C:\stagemix-reaper` e não tem login do GitHub: não dá commit/push de lá.
+- No PC do REAPER (CALDEIRA) o repositório fica em `C:\stagemix-reaper` e, desde 13/12/2026, tem login do GitHub (conta Oikky, `gh` portátil em `%LOCALAPPDATA%\Programs\gh`): dá pra fazer push daqui, mas o normal é editar no PC de desenvolvimento.
 - A tarefa de atualização roda via `conhost.exe --headless powershell.exe ...` (sem janela). O `-WindowStyle Hidden` sozinho piscava um console na tela.
 
 ## REAPER demora pra abrir (medido em 13/12/2026)
