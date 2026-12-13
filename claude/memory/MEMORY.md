@@ -1,5 +1,6 @@
 - [Projeto StageMix REAPER](projeto-stagemix-reaper.md) — fontes em reaper\, publicar com dev\publicar.ps1, analisador RTA, fatos do ReaEQ/ReaGate/ReaComp, testes
-- [Fidelidade ao TF StageMix](feedback-fidelidade-stagemix.md) — interface tem que ser cópia fiel do StageMix, peça por peça
+- [Visual: abertura e modo culto no estilo Mesa](feedback-fidelidade-stagemix.md) — mesa completa fica StageMix como está; rascunhos em dev/rascunhos/rascunhos-mesa.html
 - [Referências TF StageMix](referencias-tf-stagemix.md) — 18 prints e manual oficial em C:\REAPER SITE\dev\refs
 - [Usuário](usuario-tecnico-som-igreja.md) — técnico de som de igreja (TF5 + REAPER); multitrack de teste liberada pra testes
 - [Projeto 01V96 StageMix](projeto-01v96-stagemix.md) — ponte StageMix→01V96 via USB-MIDI em C:\01V96 StageMix; pendências a conferir na mesa real
+- [Abrir o rascunho ao terminar](feedback-abrir-rascunho.md) — sempre abrir no navegador dele ao concluir rascunho/mudança visual

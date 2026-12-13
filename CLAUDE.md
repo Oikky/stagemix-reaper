@@ -32,11 +32,9 @@ A ponte toca o que estiver em `%USERPROFILE%\Downloads\Musicas do Pendrive` (cad
 Abrindo o preset com Waves, o REAPER fica "Não está respondendo" por ~50 s (de ~12 s a ~61 s depois de abrir). O servidor web (8080) e a ponte só sobem no fim, então o site fica fora nesse tempo. Os travamentos "AppHang reaper.exe" no log do Windows (02/12, 09/12, 13/12) eram alguém fechando o REAPER nessa espera. Depois de aberto fica estável. O L4 do master deixa o projeto [modified] logo ao abrir.
 - A página agora mostra, sem conexão: "REAPER abrindo o projeto… leva ~1 min, não feche" com contador; passou de 3 min vira o aviso vermelho de sem resposta.
 
-## Pendente (pedido em 13/12/2026, fazer no PC de desenvolvimento)
-1. **Escolha do modo ao abrir a página:** "Mesa completa" (faders, EQ, plugins… tudo de hoje) ou "Modo culto" (só a tela do UTILITY: mute dos grupos, cenas e player). No celular a escolha é obrigatória sempre que abre; no tablet é opcional. Dá pra trocar de modo depois pelo menu.
-2. **Novo visual estilo Steam Deck, só na horizontal** (o usuário decidiu largar a cópia fiel do TF StageMix). Rascunhos já feitos com 3 direções, cada uma com mesa completa e modo culto: https://claude.ai/artifact/HcBWsT2655V4nrYZJLiby3
-   - A "Biblioteca": abas no topo com L1/R1, faixas de canal em cartões, barra de dicas embaixo; tem também a tela de abertura com a escolha do modo.
-   - B "Acesso rápido": trilho de ícones na esquerda, faders deitados em linhas, painel do canal na direita.
-   - C "Grade": blocos grandes com cor do grupo e brilho no canal em foco.
-   - O usuário ainda não escolheu. Refazer/ajustar com as skills de design do PC de desenvolvimento (lá estão instaladas).
-   - A página continua sem CDN: a fonte dos rascunhos (Figtree, Google Fonts) não pode ir pro site; usar fonte do sistema ou embutir.
+## Abertura e Modo culto (feito em 13/12/2026)
+- Ao abrir a página: **celular** (tela com lado menor que 600 px) entra sempre no Modo culto, sem opção de sair. **Tablet/PC** vê a abertura ("Mesa completa" ou "Modo culto"), com "Lembrar neste tablet". Troca: menu de 3 barras do trilho → Mesa completa; da Mesa completa → UTILITY → "Modo culto · Abrir".
+- A "Mesa completa" é a página StageMix de sempre. O modo culto fica no fim do script do `stagemix.html` (procure "MODO CULTO"), num shadow DOM por cima da página, no estilo do layout E ("Painel") da Mesa; fontes Inter/Plex Mono/Silkscreen em `pwa/` (vão pra raiz do servidor web).
+- Botões (pads) ficam no REAPER em `STAGEMIX/pd` (vão junto no `exportar_config.ps1`). Grupo de mute = um dos 6 grupos do UTILITY; cena = uma cena do UTILITY (toque duas vezes pra chamar); player = fade in/out, parar ou próxima. Segurar um botão edita; segurar "apagar" 1 s apaga; "Novo botão" no menu. Sem `pd` salvo, monta um botão por grupo com canais, um por cena e um FADE OUT.
+- Player: o trilho lista as pastas de "Musicas do Pendrive"; tocar numa abre o player "lista ao lado" (tocar numa música toca agora, o botão de fila põe como próxima).
+- Rascunho de referência: `dev/rascunhos/rascunhos-mesa.html` (com `python dev\mock_reaper.py 8799`; a página de verdade fica em http://127.0.0.1:8799/stagemix.html).

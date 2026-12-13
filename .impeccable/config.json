@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "files": [
+          "dev/rascunhos/rascunhos-mesa.html"
+        ],
+        "createdAt": "2026-12-13T12:48:08.875Z",
+        "reason": "usuário pediu o estilo do projeto Mesa (fontes do DESIGN.md da Mesa)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "plex mono",
+        "files": [
+          "dev/rascunhos/rascunhos-mesa.html"
+        ],
+        "createdAt": "2026-12-13T12:48:08.964Z",
+        "reason": "usuário pediu o estilo do projeto Mesa (fontes do DESIGN.md da Mesa)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "silkscreen",
+        "files": [
+          "dev/rascunhos/rascunhos-mesa.html"
+        ],
+        "createdAt": "2026-12-13T12:48:09.056Z",
+        "reason": "usuário pediu o estilo do projeto Mesa (fontes do DESIGN.md da Mesa)"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "dev/rascunhos/rascunhos-mesa.html"
+        ],
+        "createdAt": "2026-12-13T12:58:19.878Z",
+        "reason": "copiado do layout E da Mesa do usuário (print dele mostra o brilho da capa e os pads com degradê)"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "dev/rascunhos/rascunhos-mesa.html"
+        ],
+        "createdAt": "2026-12-13T12:58:19.959Z",
+        "reason": "copiado do layout E da Mesa do usuário (print dele mostra o brilho da capa e os pads com degradê)"
+      }
+    ]
+  }
+}

@@ -190,6 +190,11 @@ def state_string():
 def tr(n): return next((t for t in tracks if t["num"] == n), None)
 
 extp = {}  # SET/EXTSTATEPERSIST (grupos de mute e cenas da página)
+# começa com os grupos/cenas/botões do GitHub (preset/stagemix-config.ini), como a ponte faz
+_ini = os.path.join(HERE, "..", "preset", "stagemix-config.ini")
+if os.path.exists(_ini):
+    for _l in open(_ini, encoding="utf-8"):
+        if "=" in _l: _k, _v = _l.rstrip("\r\n").split("=", 1); extp[("STAGEMIX", _k)] = _v
 def handle(cmd):
     if cmd.startswith("SET/EXTSTATEPERSIST/") or (cmd.startswith("SET/EXTSTATE/") and not cmd.startswith("SET/EXTSTATE/IGREJA")):
         _, _, sec, key, val = cmd.split("/", 4)
@@ -271,6 +276,10 @@ def handle(cmd):
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def log_message(self, *a): pass
+    def translate_path(self, path):   # no REAPER os arquivos de pwa/ ficam na raiz do servidor
+        p = super().translate_path(path)
+        alt = os.path.join(ROOT, "pwa", os.path.basename(p))
+        return alt if not os.path.exists(p) and os.path.exists(alt) else p
     def do_GET(self):
         if self.path.startswith("/_/"):
             cmds = self.path[3:].split(";")
