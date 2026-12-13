@@ -2,7 +2,7 @@
 # Recebe o áudio do ReaStream (UDP 127.0.0.2:58710) e entrega pro navegador por WebSocket (porta 8081).
 # Dois streams: "master" (ReaStream no fim do master, depois do NDI) e "monitor" (track StageMix MON com os canais em CUE).
 # Só biblioteca padrão. A ponte igreja_remote.lua abre este programa sozinha; se já estiver aberto, a cópia nova sai.
-import base64, hashlib, socket, struct, sys, threading, time
+import base64, hashlib, os, socket, struct, sys, threading, time
 
 UDP_PORT = 58710
 WS_PORT = 8081
@@ -119,7 +119,32 @@ def udp_loop():
         for c in targets: c.send(payload)
 
 
+def relancar_solto():
+    # O REAPER abre este programa passando os handles dele, inclusive a porta 8080 do servidor web.
+    # Se o REAPER fecha com a gente aberto, a 8080 fica presa aqui: o REAPER novo sobe, mas ninguém responde
+    # o celular (aconteceu em 13/12/2026). Então esta cópia só abre outra SEM herdar nada e sai na hora.
+    import subprocess
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "--solto", str(os.getppid())], close_fds=True,
+                     creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | 0x08000000)
+
+
+def vigiar_reaper(pid):
+    # sai quando o REAPER que abriu a gente fechar: o próximo REAPER abre um servidor novo
+    import ctypes
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenProcess(0x00100000, False, pid)   # SYNCHRONIZE
+    if not h: os._exit(0)
+    while k32.WaitForSingleObject(h, 5000) == 0x102: pass   # 0x102 = ainda aberto; 0 = fechou; outro = erro
+    os._exit(0)
+
+
 def main():
+    if sys.platform == "win32":
+        if "--solto" not in sys.argv:
+            relancar_solto()
+            return
+        pid = int(sys.argv[sys.argv.index("--solto") + 1])
+        if pid > 0: threading.Thread(target=vigiar_reaper, args=(pid,), daemon=True).start()
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         srv.bind(("0.0.0.0", WS_PORT))   # já tem outro aberto: sai quieto
