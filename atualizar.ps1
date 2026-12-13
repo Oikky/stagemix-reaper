@@ -1,4 +1,4 @@
-# Baixa a versão nova do GitHub e publica no REAPER deste PC (página, ponte, analisador, áudio)
+﻿# Baixa a versão nova do GitHub e publica no REAPER deste PC (página, ponte, analisador, áudio)
 # e deixa o Claude daqui com o mesmo CLAUDE.md, RTK.md e memória do projeto.
 #   .\atualizar.ps1            atualiza agora (só publica se veio coisa nova)
 #   .\atualizar.ps1 -Agendar   publica agora e cria a tarefa do Windows que repete a cada 15 min
@@ -6,7 +6,7 @@ param([switch]$Agendar, [switch]$Forcar)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $log = Join-Path $PSScriptRoot "atualizar.log"
-function Log($m) { $l = "{0:dd/MM HH:mm:ss} {1}" -f (Get-Date), $m; Write-Output $l; Add-Content $log $l }
+function Log($m) { $l = "{0:dd/MM HH:mm:ss} {1}" -f (Get-Date), $m; Write-Output $l; Add-Content $log $l -Encoding UTF8 }
 
 $tarefa = "StageMix - atualizar do GitHub"
 # roda sem janela nenhuma: o conhost --headless não abre console (o -WindowStyle Hidden sozinho ainda pisca a tela)
@@ -21,16 +21,60 @@ function Agendar-Tarefa {
 $atual = Get-ScheduledTask -TaskName $tarefa -ErrorAction SilentlyContinue
 if ($atual -and $atual.Actions[0].Execute -ne "conhost.exe") { Agendar-Tarefa; Log "Tarefa trocada pela versão sem janela." }
 
+# Vigia (dev\vigia.ps1): conserta sozinho porta 8080 presa, ponte parada e Wi-Fi caído. Roda o tempo todo, sem janela;
+# a tarefa religa ele no login e a cada 5 min se tiver caído. E o atalho "Consertar StageMix" na área de trabalho.
+function Preparar-Vigia {
+  $vig = Join-Path $PSScriptRoot "dev\vigia.ps1"
+  if (-not (Test-Path $vig)) { return }
+  $nome = "StageMix - vigia"
+  $args_v = "--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$vig`""
+  $t = Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue
+  if (-not $t -or $t.Actions[0].Arguments -ne $args_v) {
+    $acao = New-ScheduledTaskAction -Execute "conhost.exe" -Argument $args_v
+    $gatilhos = @((New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"),
+                  (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)))
+    $cfg = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+    Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilhos -Settings $cfg -Force | Out-Null
+    Log "Tarefa do vigia criada/atualizada."
+    $t = Get-ScheduledTask -TaskName $nome
+  }
+  if ($t.State -ne "Running") { Start-ScheduledTask -TaskName $nome }
+  $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Consertar StageMix.lnk"
+  if (-not (Test-Path $lnk)) {
+    $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+    $sc.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+    $sc.Arguments = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$vig`" -Agora"
+    $sc.WorkingDirectory = $PSScriptRoot
+    $ico = "C:\Program Files\REAPER (x64)\reaper.exe"
+    $sc.IconLocation = if (Test-Path $ico) { "$ico,0" } else { "$env:SystemRoot\System32\shell32.dll,22" }
+    $sc.Description = "Se o site do celular não funciona: confere e conserta o REAPER, a ponte e a rede"
+    $sc.Save()
+    Log "Atalho 'Consertar StageMix' criado na área de trabalho."
+  }
+}
+try { Preparar-Vigia } catch { Log "Não consegui preparar o vigia: $($_.Exception.Message)" }
+
 $antes = git rev-parse HEAD
 $ErrorActionPreference = "Continue"   # no PowerShell 5, o stderr do git com 2>&1 viraria erro fatal
 $saida = git pull --ff-only --quiet 2>&1
-$ErrorActionPreference = "Stop"
-if ($LASTEXITCODE) {
+$falhou = $LASTEXITCODE
+if ($falhou) {
   $msg = ($saida | Out-String).Trim() -replace '\s+', ' '
-  $motivo = if ($msg -match 'resolve host|Could not resolve|unable to access|timed out|Connection') { "sem internet agora; tenta de novo em 15 min" }
-            else { "mudança local neste PC? Nada publicado" }
-  Log "git pull falhou ($motivo): $msg"; exit 1
+  if ($msg -match 'resolve host|Could not resolve|unable to access|timed out|Connection') {
+    Log "git pull falhou (sem internet agora; tenta de novo em 15 min): $msg"; exit 1
+  }
+  # mudança local ou commit feito aqui: guarda a mudança (git stash list) e atualiza por cima, sem precisar de ninguém
+  git stash push --include-untracked --quiet -m ("atualizar automático {0:dd/MM HH:mm}" -f (Get-Date)) 2>&1 | Out-Null
+  $guardou = -not $LASTEXITCODE -and (git stash list | Select-Object -First 1) -match "atualizar automático"
+  $saida = git pull --rebase --quiet 2>&1
+  if ($LASTEXITCODE) {
+    git rebase --abort 2>&1 | Out-Null
+    Log ("git pull falhou e não consegui destravar sozinho: " + (($saida | Out-String).Trim() -replace '\s+', ' ')); exit 1
+  }
+  if ($guardou) { Log "Tinha mudança local neste PC (motivo do travamento): guardei no git stash e atualizei." }
+  if ((git status -sb | Select-Object -First 1) -match "ahead") { git push --quiet 2>&1 | Out-Null; Log "Tinha commit feito neste PC: enviei pro GitHub." }
 }
+$ErrorActionPreference = "Stop"
 $depois = git rev-parse HEAD
 if ($antes -eq $depois -and -not ($Agendar -or $Forcar)) { exit 0 }   # nada novo: não mexe no REAPER
 

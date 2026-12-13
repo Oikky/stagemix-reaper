@@ -40,3 +40,6 @@ __pycache__/
 atualizar.log
 dev/refs/
 preset/.ultimo-rpp
+vigia.log
+vigia.log.antigo
+vigia.estado

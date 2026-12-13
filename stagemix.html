@@ -2216,12 +2216,12 @@ function render() {
     const desde = Math.round((Date.now() - (lastOk || STARTED)) / 1000);
     const tempo = Math.floor(desde / 60) + ":" + String(desde % 60).padStart(2, "0");
     const longo = desde > 180;
-    const t = longo ? `Sem resposta do REAPER há ${tempo}. Ele está aberto? O celular está na rede da igreja?`
+    const t = longo ? `Sem resposta do REAPER há ${tempo}. No PC do REAPER, dê dois cliques em "Consertar StageMix" na área de trabalho. Confira também se o celular está no Wi-Fi da igreja.`
       : `REAPER abrindo o projeto (ou ocupado): leva cerca de 1 min. Não feche o REAPER se aparecer "Não está respondendo". Aguardando há ${tempo}…`;
     ban.className = "banner " + (longo ? "off" : "wait");
     if (ban.textContent !== t) ban.textContent = t;
   }
-  else if (cs === "bridge" && ui.view !== "home") { ban.className = "banner bridge"; ban.textContent = "A ponte dos plugins (igreja_remote.lua) não responde. No REAPER: Actions → igreja_remote → Run."; }
+  else if (cs === "bridge" && ui.view !== "home") { ban.className = "banner bridge"; ban.textContent = "A ponte dos plugins parou. Ela volta sozinha em até 1 minuto; se não voltar, no PC do REAPER dê dois cliques em \"Consertar StageMix\" na área de trabalho."; }
   else ban.className = "banner hidden";
   const sec = { home: "v-home", send: "v-send", fx: "v-fx" }[ui.view] || "v-ch";
   for (const id of ["v-home", "v-ch", "v-send", "v-fx"]) $("#" + id).classList.toggle("hidden", id !== sec);
@@ -2829,7 +2829,7 @@ function chPanelHTML(t, f, view, cs) {
       </div><div class="insep"></div><div class="inr">${meterCol(`<div class="mo">OVER</div>`, "bigm", "", "thr")}</div></div>`;
   }
   const fresh = Date.now() - chanAt < 4000;
-  if (!fresh) return `<div class="chmsg">${cs === "bridge" ? "A ponte dos plugins não está respondendo." : "Pra liberar EQ, GATE e COMP, reinicie o <b>igreja_remote.lua</b> no REAPER (<i>Actions → igreja_remote → Run</i>)."}</div>`;
+  if (!fresh) return `<div class="chmsg">${cs === "bridge" ? "A ponte dos plugins não está respondendo." : "EQ, GATE e COMP dependem da ponte dos plugins. Ela volta sozinha em até 1 minuto; se não voltar, no PC do REAPER dê dois cliques em <b>Consertar StageMix</b> na área de trabalho."}</div>`;
   if (!chanTracks.has(t.num)) return `<div class="chmsg">Carregando os plugins do canal…</div>`;
   if (view === "plug") return plugPanelHTML(t);
   const who = `${esc(nameInfo(t).cn)} ${esc(nameInfo(t).nn)}`.trim();
@@ -3786,8 +3786,8 @@ function cuPaint() {
   let warn = "";
   if (cs === "off") {
     const s = Math.round((Date.now() - (lastOk || STARTED)) / 1000), tm = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-    warn = s > 180 ? `Sem resposta do REAPER há ${tm}. Ele está aberto? O aparelho está na rede da igreja?` : `REAPER abrindo o projeto · ${tm} · leva ~1 min, não feche`;
-  } else if (cs === "bridge") warn = "Ponte parada: grupos e cenas funcionam, o player não";
+    warn = s > 180 ? `Sem resposta há ${tm} · no PC, dois cliques em "Consertar StageMix"` : `REAPER abrindo o projeto · ${tm} · leva ~1 min, não feche`;
+  } else if (cs === "bridge") warn = "Ponte parada (volta sozinha em até 1 min): grupos e cenas funcionam, o player não";
   const w = dev.querySelector("[data-wait]");
   if (w) w.innerHTML = warn ? `<span class="led blink"></span>${esc(warn)}` : `<span class="led on"></span>REAPER conectado`;
   const ob = cu.getElementById("offbar");

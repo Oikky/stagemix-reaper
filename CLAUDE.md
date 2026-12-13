@@ -27,6 +27,17 @@ A ponte toca o que estiver em `%USERPROFILE%\Downloads\Musicas do Pendrive` (cad
 - O contexto completo do projeto está na memória (`claude\memory\`), copiada pro ~/.claude pelo `atualizar.ps1`.
 - No PC do REAPER (CALDEIRA) o repositório fica em `C:\stagemix-reaper` e, desde 13/12/2026, tem login do GitHub (conta Oikky, `gh` portátil em `%LOCALAPPDATA%\Programs\gh`): dá pra fazer push daqui, mas o normal é editar no PC de desenvolvimento.
 - A tarefa de atualização roda via `conhost.exe --headless powershell.exe ...` (sem janela). O `-WindowStyle Hidden` sozinho piscava um console na tela.
+- Se o `git pull` travar por mudança local ou commit feito aqui, o `atualizar.ps1` guarda a mudança (`git stash list`), atualiza com rebase e envia commits locais. Só sem internet ele desiste e tenta em 15 min.
+
+## Conserto automático (pessoas sem conhecimento técnico usam este PC)
+Ninguém deve precisar digitar comando. Os `.ps1` com acento ficam salvos em UTF-8 **com BOM**, senão o PowerShell 5 embaralha as mensagens.
+- **Vigia** (`dev\vigia.ps1`, tarefa "StageMix - vigia", criada pelo `atualizar.ps1`): roda o tempo todo, sem janela; a tarefa religa ele no login e a cada 5 min. Log em `vigia.log`. A cada 15 s, só com o REAPER aberto há mais de 3 min e respondendo:
+  - site mudo 2 vezes seguidas → fecha o `stagemix_audio.py` e o WebView órfão dos Waves, que podem ter herdado a porta 8080. Programa de fora na porta: só registra.
+  - contador da ponte (`IGREJA/chan`, linha `Z|…|seq`) parado 2 vezes seguidas → roda a ação `_RS…` do `igreja_remote.lua` (o ID vem do `reaper-kb.ini`). Testado: volta em ~35 s.
+  - Wi-Fi desconectado → `netsh wlan connect` na última rede (guardada em `vigia.estado`).
+  - Nunca fecha nem abre o REAPER sozinho.
+- **Atalho "Consertar StageMix"** na área de trabalho (`vigia.ps1 -Agora`): faz uma passada na hora e explica em janelas. Com o REAPER fechado, pergunta se abre. Se estiver travado há mais de 4 min, pergunta se fecha e reabre. Se ainda estiver abrindo, manda esperar. No fim mostra "Tudo certo" com o endereço do site, ou o que fez. `-Agora -Teste` escreve no console sem abrir janelas.
+- Os avisos do site mandam pro atalho quando a espera passa do normal.
 
 ## REAPER demora pra abrir (medido em 13/12/2026)
 Abrindo o preset com Waves, o REAPER fica "Não está respondendo" por ~50 s (de ~12 s a ~61 s depois de abrir). O servidor web (8080) e a ponte só sobem no fim, então o site fica fora nesse tempo. Os travamentos "AppHang reaper.exe" no log do Windows (02/12, 09/12, 13/12) eram alguém fechando o REAPER nessa espera. Depois de aberto fica estável. O L4 do master deixa o projeto [modified] logo ao abrir.
