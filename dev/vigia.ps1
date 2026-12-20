@@ -85,6 +85,36 @@ function CuidarWifi {
   return $false
 }
 
+# --- som falhando com o REAPER em segundo plano ---
+# Notebook no Windows 11: programa fora da frente perde prioridade e entra no "modo de eficiência" (EcoQoS),
+# e o Windows ignora o pedido de timer fino dele. O áudio do REAPER engasga (20/12/2026). Uma vez por REAPER aberto:
+# prioridade Alta e sem economia de energia. Não precisa de administrador.
+function AcelerarReaper($r) {
+  if (-not $r -or $script:acelerado -eq $r.Id) { return }
+  try {
+    if ($r.PriorityClass -ne "High") { $r.PriorityClass = "High" }
+    if (-not ("StageMix.Energia" -as [type])) {
+      Add-Type -Namespace StageMix -Name Energia -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(uint acesso, bool herda, int pid);
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetProcessInformation(IntPtr h, int classe, int[] info, int tam);
+[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+'@
+    }
+    $h = [StageMix.Energia]::OpenProcess(0x0200, $false, $r.Id)   # PROCESS_SET_INFORMATION
+    # ProcessPowerThrottling (4): versão 1; controla EXECUTION_SPEED (1) e IGNORE_TIMER_RESOLUTION (4); estado 0 = desligado
+    $ok = $h -ne [IntPtr]::Zero -and [StageMix.Energia]::SetProcessInformation($h, 4, [int[]](1, 5, 0), 12)
+    if ($h -ne [IntPtr]::Zero) { [void][StageMix.Energia]::CloseHandle($h) }
+    $script:acelerado = $r.Id
+    Log ("REAPER ({0}): prioridade Alta{1}." -f $r.Id, $(if ($ok) { " e sem modo de eficiência" } else { " (modo de eficiência: o Windows não deixou)" }))
+  } catch { Log "Não consegui dar prioridade ao REAPER: $($_.Exception.Message)" }
+}
+
+# Modo de energia "Melhor desempenho" do Windows 11. O Windows guarda um pra tomada e outro pra bateria e o
+# comando só vale pra fonte atual, por isso o vigia repete a cada minuto (pega a tomada quando ligarem).
+function ModoDesempenho {
+  powercfg /overlaysetactive ded574b5-45a0-4f42-8737-46345c09c238 2>$null | Out-Null
+}
+
 function Endereco {
   $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Where-Object { $_.IPAddress -notlike "169.254.*" -and $_.IPAddress -ne "127.0.0.1" } | Select-Object -First 1
   if ($ip) { "http://$($ip.IPAddress):8080/stagemix.html" } else { "(PC sem rede)" }
@@ -116,6 +146,7 @@ if ($Agora) {
     }
   }
   # REAPER aberto e respondendo: site e ponte
+  AcelerarReaper $r; ModoDesempenho
   if ($null -eq (Pedir "GET/EXTSTATE/IGREJA/owner")) {
     ConsertarPorta $r -perguntar
     Start-Sleep 2
@@ -137,12 +168,15 @@ if ($Agora) {
 # ================= vigia contínuo =================
 $mtx = New-Object System.Threading.Mutex($false, "Local\StageMixVigia")
 if (-not $mtx.WaitOne(0)) { exit }   # já tem um rodando
+$ultEnergia = [datetime]::MinValue
 $falhasSite = 0; $paradas = 0; $ultimaSeq = $null; $ultPorta = [datetime]::MinValue; $ultPonte = [datetime]::MinValue; $ultWifi = [datetime]::MinValue
 Log "Vigia ligado."
 while ($true) {
   try {
     if (((Get-Date) - $ultWifi).TotalSeconds -ge 60) { if (-not (CuidarWifi)) { $ultWifi = Get-Date } }
+    if (((Get-Date) - $ultEnergia).TotalSeconds -ge 60) { ModoDesempenho; $ultEnergia = Get-Date }
     $r = Reaper
+    AcelerarReaper $r
     # só mexe com o REAPER aberto há 3 min (abrir o projeto trava ~1 min) e respondendo
     if ($r -and $r.Responding -and ((Get-Date) - $r.StartTime).TotalSeconds -gt 180) {
       $chan = Pedir "GET/EXTSTATE/IGREJA/chan"
