@@ -48,7 +48,8 @@
   .cnsub.warn { color: #f2b24a; }
   .cnsub { font-variant-numeric: tabular-nums; }
   .cnsub.clip { background: #b8262d; color: #fff; font-weight: 700; }
-  .sqc { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 0 9px; }
+  .sqc { flex: none; display: grid; grid-template-columns: auto auto; grid-template-rows: 1fr 1fr; gap: 6px; padding: 2px 0 0 9px; }
+  #cultoBtn { grid-column: 2; grid-row: 1 / 3; }
   .sq { width: 59px; flex: 1; border-radius: 5px; font-size: 12px; letter-spacing: .03em; color: #dadada; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative;
     background: linear-gradient(#5a5a5a, #4a4a4a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
   .sq svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -794,6 +795,8 @@
   </div>
   <div class="sqc">
     <button class="sq" id="utilBtn">UTILITY</button>
+    <button class="sq" id="cultoBtn" aria-label="Ir pro Modo culto">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>CULTO</span></button>
     <button class="sq" id="lock" aria-label="Travar a tela"><span class="ring"></span>
       <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path id="lockpath" d="M8 11V7a4 4 0 0 1 7.5-2"/></svg><span>LOCK</span></button>
   </div>
@@ -1951,6 +1954,7 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (b.id === "lock" || b.id === "online") return;
   if (b.id === "utilBtn") { openUtility(); return; }
+  if (b.id === "cultoBtn") { cuSetMode("culto"); return; }
   if (d.ureload) { location.reload(); return; }
   if (d.view) { ui.view = d.view; ui.types = false; lastPing = 0; saveUi(); render(); return; }
   if (d.edit) { ui.view = "fx"; ui.fxBus = d.edit; ui.types = false; saveUi(); render(); return; }
