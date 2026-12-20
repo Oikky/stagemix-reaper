@@ -5,7 +5,7 @@
 # O que ele conserta:
 #   - site mudo com o REAPER aberto: porta 8080 presa por um programa que o REAPER abriu (escuta, WebView dos Waves)
 #   - ponte (igreja_remote.lua) parada: manda o REAPER rodar ela de novo
-#   - Wi-Fi caído: tenta reconectar na última rede
+#   - Wi-Fi caído: liga o rádio se alguém desligou o Wi-Fi no Windows e tenta reconectar na última rede
 # Nunca fecha o REAPER sozinho. Só o botão pergunta, e só se ele estiver travado há muito tempo ou fechado.
 param([switch]$Agora, [switch]$Teste)   # -Teste (com -Agora): escreve no console em vez de abrir janelas e não fecha nada perguntando
 $ErrorActionPreference = "Continue"
@@ -74,8 +74,31 @@ function ConsertarPonte {
 }
 
 # --- Wi-Fi ---
+# Wi-Fi desligado no Windows (botão do Wi-Fi ou modo avião): o rádio fica "software Desativado" e o
+# "netsh wlan connect" não faz nada (20/12/2026). Liga o rádio pela API de rádios do Windows (só no PowerShell 5).
+function LigarRadioWifi {
+  try {
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+    $esperar = { param($op, [Type]$t) $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $null = $task.Wait(10000); $task.Result }
+    $null = [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType = WindowsRuntime]
+    $null = & $esperar ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])
+    $radios = & $esperar ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+    $wifi = $radios | Where-Object { $_.Kind -eq 'WiFi' } | Select-Object -First 1
+    if (-not $wifi) { return $false }
+    $res = & $esperar ($wifi.SetStateAsync('On')) ([Windows.Devices.Radios.RadioAccessStatus])
+    return "$res" -eq 'Allowed'
+  } catch { return $false }
+}
 function CuidarWifi {
   $sai = netsh wlan show interfaces
+  if ($sai | Select-String -Pattern '^\s+software\s+(Desativado|Off)\s*$') {
+    if (LigarRadioWifi) {
+      Log "Wi-Fi estava desligado no Windows: liguei de novo."
+      Start-Sleep 10   # o Windows reconecta sozinho na rede conhecida
+      $sai = netsh wlan show interfaces
+    } else { Log "Wi-Fi está desligado no Windows e não consegui ligar (ligue no ícone do Wi-Fi, perto do relógio)." }
+  }
   $conectado = $sai | Select-String -Pattern '^\s+(Estado|State)\s+:\s+(conectado|connected)\s*$'
   $perfil = ($sai | Select-String -Pattern '^\s+(Perfil|Profile)\s+:\s+(.+?)\s*$' | Select-Object -First 1)
   if ($conectado -and $perfil) { Set-Content $estado $perfil.Matches[0].Groups[2].Value -Encoding UTF8; return $true }
