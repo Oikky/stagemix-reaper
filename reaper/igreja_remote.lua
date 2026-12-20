@@ -242,12 +242,23 @@ local function find_rta_track()
   end
 end
 
+-- Reconhece o analisador pelo nome ou pelo arquivo (o nome mostrado pode ser o caminho do .jsfx). Se achar
+-- mais de um, fica só o primeiro: na cantata (20/12/2026) a track tinha 21 cópias, todas calculando.
+local function is_rta_fx(tr, f)
+  local _, name = reaper.TrackFX_GetFXName(tr, f, "")
+  local _, ident = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident")
+  local s = (name or "") .. "|" .. (ident or "")
+  return s:find("StageMix RTA", 1, true) or s:find("stagemix_rta", 1, true)
+end
 local function rta_fx_index(tr)
-  for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
-    local _, name = reaper.TrackFX_GetFXName(tr, f, "")
-    if name:find("StageMix RTA", 1, true) then return f end
+  local found = -1
+  for f = reaper.TrackFX_GetCount(tr) - 1, 0, -1 do
+    if is_rta_fx(tr, f) then
+      if found >= 0 then reaper.TrackFX_Delete(tr, found) end
+      found = f
+    end
   end
-  return -1
+  return found
 end
 
 local function ensure_rta_track()
@@ -334,6 +345,7 @@ local function sync_rta()
   local tr, f = find_rta_track(), nil
   if any then tr, f = ensure_rta_track(); rta_fx_ok = f >= 0 end
   if not tr then return end
+  if not any then rta_fx_index(tr) end   -- tira cópias sobrando mesmo sem ninguém olhando um canal
   local wantmap = {}
   for s = 0, RTA_SLOTS - 1 do
     local src = slots[s] and reaper.GetTrack(0, slots[s] - 1)
